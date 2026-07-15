@@ -48,13 +48,33 @@ class Profile:
 
     # --- Benchmarks ------------------------------------------------------
     def benchmark(self, metric: str) -> Optional[float]:
+        """Your bar — the Books-category benchmark value for a metric."""
         return (self.benchmark_set.get("values") or {}).get(metric)
 
+    def marketplace_benchmark(self, metric: str) -> Optional[float]:
+        """Whole-marketplace average for a metric (context only)."""
+        return (self.benchmark_set.get("marketplace_avg") or {}).get(metric)
+
     # --- Good / Watch / Fix ---------------------------------------------
+    def acos_scorecard(self, acos_value: Optional[float]) -> Verdict:
+        """ACOS judged against break-even/target: Good under target, Watch up to
+        break-even, Fix above break-even (per the guide)."""
+        if acos_value is None:
+            return "unknown"
+        if self.break_even_acos <= 0:
+            return "unknown"
+        if acos_value <= self.target_acos:
+            return "good"
+        if acos_value <= self.break_even_acos:
+            return "watch"
+        return "fix"
+
     def verdict(self, metric: str, value: Optional[float]) -> Verdict:
         """Classify a metric value against its configured thresholds."""
         if value is None:
             return "unknown"
+        if metric == "acos":  # judged dynamically against break-even/target
+            return self.acos_scorecard(value)
         spec = self.thresholds.get(metric)
         if not spec:
             return "unknown"
@@ -102,7 +122,7 @@ def _build(data: dict[str, Any]) -> Profile:
         break_even = float(break_even)
     target = data.get("target_acos")
     if target is None:
-        target = round(break_even * (2.0 / 3.0), 4)  # aim below break-even
+        target = round(break_even * 0.5, 4)  # guide: aim at ~half of break-even
     else:
         target = float(target)
 

@@ -4,27 +4,30 @@ from __future__ import annotations
 
 import textwrap
 
+import pytest
+
 from amazon_seller_mcp.shared import profile as profile_mod
 
 
 def test_default_profile_loads_and_computes():
     p = profile_mod.load_profile()  # ships in config/profile.yaml
     assert p.business_model == "seller_publisher"
-    # break-even computed from unit economics:
-    # price 20, costs = 6 + 1 + (20*0.15=3) + 1 + 3 = 14 -> margin 6 -> 0.30
-    assert p.break_even_acos == 0.30
-    # target defaults to 2/3 of break-even
-    assert p.target_acos == round(0.30 * 2 / 3, 4)
-    assert p.benchmark("acos") == 0.20
+    # $24.99 book: 4 + 0 + (24.99*0.15=3.7485) + 1.80 + 3.50 = 13.0485
+    # margin 11.9415 -> break-even ~0.478
+    assert p.break_even_acos == pytest.approx(0.478, abs=0.001)
+    # target defaults to half of break-even (per the guide)
+    assert p.target_acos == pytest.approx(p.break_even_acos * 0.5, abs=0.001)
+    assert p.benchmark("acos") == 0.26          # Books category
+    assert p.marketplace_benchmark("acos") == 0.34
     assert p.panel_enabled("sqp") is True
 
 
 def test_verdict_directions():
     p = profile_mod.load_profile()
-    # acos is lower_better: good<=0.20, watch<=0.30
+    # acos judged dynamically: good <= target (~0.24), watch <= break-even (~0.48)
     assert p.verdict("acos", 0.15) == "good"
-    assert p.verdict("acos", 0.25) == "watch"
-    assert p.verdict("acos", 0.40) == "fix"
+    assert p.verdict("acos", 0.30) == "watch"
+    assert p.verdict("acos", 0.60) == "fix"
     # buy_box_pct is higher_better: good>=0.90, watch>=0.75
     assert p.verdict("buy_box_pct", 0.95) == "good"
     assert p.verdict("buy_box_pct", 0.80) == "watch"

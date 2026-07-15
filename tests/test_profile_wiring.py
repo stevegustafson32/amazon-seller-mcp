@@ -19,16 +19,16 @@ def test_pnl_falls_back_to_profile_break_even(conn):
         cur.execute("DELETE FROM sku_margins WHERE asin = 'B0BBB22222'")
     conn.commit()
 
-    prof = profile_mod.load_profile()  # default: break_even_acos 0.30
+    prof = profile_mod.load_profile()  # default: break_even_acos ~0.478
     res = tools.get_pnl_snapshot(conn, prof=prof)
     by_asin = {r["asin"]: r for r in res["rows"]}
 
     # Widget Pro keeps its own SKU margin (0.45).
     assert by_asin["B0AAA11111"]["break_even_acos"] == pytest.approx(0.45)
-    # Gadget Max now uses the profile default (0.30).
-    assert by_asin["B0BBB22222"]["break_even_acos"] == pytest.approx(0.30)
-    # Its ACOS 0.333 > 0.30 -> over break-even against the profile default.
-    assert by_asin["B0BBB22222"]["acos_verdict"] == "over_break_even"
+    # Gadget Max now uses the profile default (~0.478).
+    assert by_asin["B0BBB22222"]["break_even_acos"] == pytest.approx(0.478, abs=0.001)
+    # Its ACOS 0.333 sits between 0.66*BE and BE -> acceptable against the default.
+    assert by_asin["B0BBB22222"]["acos_verdict"] == "acceptable"
     # Scorecard field is present.
     assert by_asin["B0AAA11111"]["acos_scorecard"] in {"good", "watch", "fix"}
 

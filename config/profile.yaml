@@ -21,57 +21,70 @@ fulfillment_split:
   fbm: 0.15
 
 # Account-wide unit economics used to compute the default break-even ACOS for
-# any SKU that is NOT present in the sku_margins table.
+# any SKU that is NOT present in the sku_margins table. Defaults model the
+# guide's canonical $24.99 book (FBA): profit before ads $11.94 -> break-even ~48%.
 #   referral_pct is a fraction of price (Amazon referral fee).
 #   All other costs are absolute dollars per unit.
 unit_economics:
-  avg_price: 20.00
-  cogs_or_royalty: 6.00      # wholesale cost (reseller) or print/royalty cost (KDP)
-  ship_pack_cost: 1.00       # inbound + prep + packaging per unit
+  avg_price: 24.99
+  cogs_or_royalty: 4.00      # sourcing cost (reseller) or print/royalty cost (KDP)
+  ship_pack_cost: 0.00       # inbound + prep + packaging per unit (0 for FBA)
   referral_pct: 0.15         # Amazon referral fee (Books ~15%)
-  closing_fee: 1.00          # media closing fee
-  fba_fee: 3.00              # FBA fulfillment fee per unit
+  closing_fee: 1.80          # media closing fee (books)
+  fba_fee: 3.50              # FBA fulfillment fee per unit
 
 # Leave these null to compute from unit_economics; set a number to override.
 #   break_even_acos = (price - all non-ad costs) / price
-#   target_acos     = the ACOS you actually aim for (defaults to 2/3 of break-even)
+#   target_acos     = the ACOS you aim for (defaults to HALF of break-even, per the guide)
 break_even_acos: null
 target_acos: null
 
-# Benchmark set the scorecard compares against. Books defaults shown; override
-# per-metric as needed. marketplace is informational.
+# Benchmark set the scorecard compares against (2026 Books category). `values` is
+# YOUR bar (Books beat the marketplace on cost + conversion, so beating the
+# marketplace average is not good enough). `marketplace_avg` is shown for context.
 benchmark_set:
   marketplace: US
-  source: "Books category defaults"
-  values:
-    acos: 0.20
-    tacos: 0.12
-    cvr: 0.10           # conversion rate (purchases / clicks)
-    ctr: 0.004          # click-through rate
+  source: "2026 Books category (autron.ai / salesduo)"
+  values:                 # Books category — your bar
+    acos: 0.26
+    cpc: 0.40             # avg cost per click ($)
+    ctr: 0.0030           # click-through rate (0.30%)
+    cvr: 0.133            # conversion rate (13.3%)
     buy_box_pct: 0.90
     unit_session_pct: 0.12
     sell_through: 0.75
+  marketplace_avg:        # whole-marketplace average — context only
+    acos: 0.34
+    cpc: 1.13
+    ctr: 0.0056
+    cvr: 0.105
 
 # Per-metric Good / Watch / Fix thresholds for the scorecard chips.
 #   direction: lower_better  -> value <= good is Good, <= watch is Watch, else Fix
 #              higher_better  -> value >= good is Good, >= watch is Watch, else Fix
+# ACOS is judged dynamically against your break-even/target (Good under target,
+# Watch up to break-even, Fix above), so it has no static row here.
 thresholds:
-  acos:
-    direction: lower_better
-    good: 0.20
-    watch: 0.30
   tacos:
     direction: lower_better
     good: 0.12
     watch: 0.18
+  cpc:                    # guide: Watch over ~$0.60, Fix over $1.00
+    direction: lower_better
+    good: 0.60
+    watch: 1.00
+  ctr:                    # guide: Watch under 0.25%
+    direction: higher_better
+    good: 0.0030
+    watch: 0.0025
+  cvr:                    # guide: Fix under ~9%
+    direction: higher_better
+    good: 0.133
+    watch: 0.09
   buy_box_pct:
     direction: higher_better
     good: 0.90
     watch: 0.75
-  cvr:
-    direction: higher_better
-    good: 0.10
-    watch: 0.06
   sell_through:
     direction: higher_better
     good: 0.75

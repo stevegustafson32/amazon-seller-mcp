@@ -221,6 +221,21 @@ Claude will call the tools and answer from your data.
 
 ---
 
+## Step 8 — Bookmark your dashboard (optional)
+
+Your service serves an always-on dashboard at your Railway URL + `/dashboard`.
+Because a browser can't send a password header, add your token to the link:
+
+```
+https://my-seller-mcp.up.railway.app/dashboard?token=YOUR_MCP_BEARER_TOKEN
+```
+
+Bookmark that one link. It refills from your account every time you open it — KPI
+row, benchmark scorecard, 8-week trends, top books, your negative/harvest lists,
+Buy Box status, and inventory health. What it shows and how it grades each number
+comes from `config/profile.yaml` (the "Dashboard Discovery Interview" fills that in
+for you). Add `?range=30` to widen the KPI window to 30 days.
+
 ## Everyday use & good habits
 
 - **Fill in `sku_margins`.** The P&L and break-even tools need your true costs.

@@ -60,6 +60,12 @@ service** only *reads* Postgres, except the single approval-gated write path
 - `propose_bid_change` → returns a diff and a one-time token. Writes nothing.
 - `confirm_bid_change` → applies the change via Ads API, only with that exact token.
 
+**Bookmarkable dashboard** — `GET /dashboard?token=<MCP_BEARER_TOKEN>` server-renders a
+single self-contained page (KPI row, benchmark scorecard, 8-week trends, top books,
+negative/harvest lists, Buy Box, inventory health) from your Postgres. Thresholds,
+benchmarks, and which panels show all come from [`config/profile.yaml`](config/profile.yaml).
+Add `?range=<days>` to change the KPI window. Bookmark `{APP_URL}/dashboard?token=…`.
+
 ## Layout
 
 ```
