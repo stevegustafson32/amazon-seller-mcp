@@ -168,14 +168,20 @@ def build_mcp(settings: Settings):
 
 
 def create_app(settings: Settings):
-    """Build the ASGI app: FastMCP streamable-http + bearer auth + /healthz."""
+    """Build the ASGI app: FastMCP streamable-http + bearer auth + /healthz +
+    the hosted Ads OAuth helper at /setup/ads-auth."""
+    from .ads_auth import CALLBACK_PATH, make_ads_auth_route
+
     mcp = build_mcp(settings)
     app = mcp.streamable_http_app()
     app.router.routes.append(Route("/healthz", _health))
+    app.router.routes.append(Route(CALLBACK_PATH, make_ads_auth_route(settings), methods=["GET"]))
     app.add_middleware(
         BearerAuthMiddleware,
         token=settings.mcp_bearer_token,
-        exempt_paths={"/healthz"},
+        # /setup/ads-auth enforces its own auth (bearer to start; issued state on
+        # the Amazon callback, which can't carry a bearer header).
+        exempt_paths={"/healthz", CALLBACK_PATH},
     )
     return app
 

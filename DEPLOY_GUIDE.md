@@ -63,11 +63,14 @@ Your marketplace id (`SPAPI_MARKETPLACE_ID`) and region (`SPAPI_REGION`):
 2. Open the profile's **Web Settings**. Copy:
    - **Client ID** → `ADS_LWA_CLIENT_ID`
    - **Client Secret** → `ADS_LWA_CLIENT_SECRET`
-3. In **Allowed Return URLs**, click **Add** and paste exactly:
+3. In **Allowed Return URLs**, click **Add** and paste the one(s) that match how
+   you'll get your Ads token in Step 3:
    ```
-   http://127.0.0.1:8765/callback
+   http://127.0.0.1:8765/callback              # if you use the local script
+   https://YOUR-RAILWAY-URL/setup/ads-auth      # if you use the hosted helper (add after Step 5)
    ```
-   Save. (The token helper in Step 3 uses this to receive your login.)
+   Adding both is fine. Save. (Amazon rejects the login if the return URL isn't
+   listed here.)
 4. If your Amazon Advertising account isn't linked to Ads API yet, request access
    at **[advertising.amazon.com/API](https://advertising.amazon.com/API)** and
    wait for approval before continuing.
@@ -76,8 +79,19 @@ Your marketplace id (`SPAPI_MARKETPLACE_ID`) and region (`SPAPI_REGION`):
 
 ## Step 3 — Turn the Ads client id/secret into a refresh token + profile id
 
-The refresh token needs a one-time browser login. A helper script does the whole
-dance for you — you never build a URL by hand.
+The refresh token needs a one-time browser login. **You have two ways to do this
+— pick one:**
+
+- **No terminal? Use the hosted helper instead.** Skip this step for now. After
+  Step 5 (once you have your Railway URL), just visit
+  `https://YOUR-RAILWAY-URL/setup/ads-auth?token=YOUR_MCP_BEARER_TOKEN` in your
+  browser — it runs the whole login and shows you the two values to paste. If you
+  go this route, add `https://YOUR-RAILWAY-URL/setup/ads-auth` to your Allowed
+  Return URLs (Step 2.3) once you know the URL, and jump to Step 5 now.
+- **Comfortable with a terminal? Use the local script below** to get the values
+  before you deploy.
+
+A helper script does the whole dance for you — you never build a URL by hand.
 
 On any computer with Python 3.11+:
 
@@ -148,9 +162,27 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
    BACKFILL_DAYS=30
    LOG_LEVEL=info
    ```
+   Leave `ADS_REFRESH_TOKEN` / `ADS_PROFILE_ID` blank for now if you're using the
+   hosted helper — you'll fill them in at Step 6.
 6. On the **MCP web service**, open **Settings → Networking → Generate Domain**.
    Copy the public URL (e.g. `https://my-seller-mcp.up.railway.app`). Your MCP
-   endpoint is that URL **+ `/mcp`**.
+   endpoint is that URL **+ `/mcp`**. Now set one more variable on the **MCP web
+   service** so the hosted Ads helper knows its own address:
+   ```
+   APP_URL=https://my-seller-mcp.up.railway.app
+   ```
+
+### Step 6a — (hosted route) get your Ads token now
+
+If you skipped the local script in Step 3, do this once:
+
+1. Make sure `https://my-seller-mcp.up.railway.app/setup/ads-auth` is in your LwA
+   **Allowed Return URLs** (Step 2.3).
+2. Visit `https://my-seller-mcp.up.railway.app/setup/ads-auth?token=YOUR_MCP_BEARER_TOKEN`
+   in your browser. Approve the Amazon consent screen.
+3. The page shows `ADS_REFRESH_TOKEN=...` and one or more `ADS_PROFILE_ID=...`
+   lines. Paste the two matching your marketplace into the **worker** and **MCP**
+   service variables, then let Railway restart.
 
 Railway redeploys. The worker runs database migrations on boot, then backfills
 the last 30 days (this can take a while the first time — that's normal).

@@ -91,3 +91,37 @@ def ingest_inventory(conn: psycopg.Connection, sp: SpApiClient, snapshot_date: s
         } for r in raw if r.get("sku")]
         c.add(upsert(conn, "inventory_fba", mapped, ["sku", "snapshot_date"]))
     return len(mapped)
+
+
+def ingest_returns(conn: psycopg.Connection, sp: SpApiClient, start: str, end: str) -> int:
+    with record_run(conn, "returns", (start, end)) as c:
+        raw = sp.run_flat_file_report(RETURNS, start, end)
+        mapped = [{
+            "order_id": r.get("order-id", ""),
+            "return_date": _date(r.get("return-date")),
+            "sku": r.get("sku"),
+            "asin": r.get("asin"),
+            "quantity": _to_int(r.get("quantity")),
+            "reason": r.get("reason"),
+        } for r in raw if r.get("order-id") and r.get("return-date")]
+        c.add(upsert(conn, "returns", mapped, ["order_id", "sku", "return_date"]))
+    return len(mapped)
+
+
+def ingest_settlements(conn: psycopg.Connection, sp: SpApiClient, start: str, end: str) -> int:
+    # Settlement reports are Amazon-scheduled; this pulls whatever is available in
+    # the window. Natural key dedups repeated lines.
+    with record_run(conn, "settlements", (start, end)) as c:
+        raw = sp.run_flat_file_report(SETTLEMENTS, start, end)
+        mapped = [{
+            "settlement_id": r.get("settlement-id", ""),
+            "posted_date": _date(r.get("posted-date") or r.get("settlement-start-date")),
+            "order_id": r.get("order-id", ""),
+            "sku": r.get("sku"),
+            "amount_type": r.get("amount-type", ""),
+            "amount_description": r.get("amount-description", ""),
+            "amount": _to_num(r.get("amount")),
+        } for r in raw if r.get("settlement-id")]
+        c.add(upsert(conn, "settlements", mapped,
+                     ["settlement_id", "order_id", "amount_type", "amount_description"]))
+    return len(mapped)

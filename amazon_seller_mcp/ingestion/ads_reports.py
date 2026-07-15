@@ -123,6 +123,40 @@ def ingest_sp_products(conn: psycopg.Connection, ads: AdsClient, start: str, end
     return len(rows)
 
 
+def _ingest_program_campaigns(conn, ads, start, end, *, table, source, report_type, ad_product):
+    with record_run(conn, source, (start, end)) as c:
+        rows = ads.run_report(
+            report_type, start, end,
+            columns=["date", "campaignId", "campaignName", "impressions", "clicks",
+                     "cost", "sales", "purchases"],
+            group_by=["campaign"], ad_product=ad_product,
+        )
+        mapped = [{
+            "date": r["date"],
+            "campaign_id": str(r["campaignId"]),
+            "campaign_name": r.get("campaignName"),
+            "impressions": _num(r, "impressions"),
+            "clicks": _num(r, "clicks"),
+            "cost": _num(r, "cost"),
+            "sales": _num(r, "sales", "sales14d", "sales1d"),
+            "purchases": _num(r, "purchases", "purchases14d"),
+        } for r in rows]
+        c.add(upsert(conn, table, mapped, ["date", "campaign_id"]))
+    return len(rows)
+
+
+def ingest_sb_campaigns(conn: psycopg.Connection, ads: AdsClient, start: str, end: str) -> int:
+    return _ingest_program_campaigns(conn, ads, start, end, table="ads_sb_campaign",
+                                     source="ads_sb_campaign", report_type="sbCampaigns",
+                                     ad_product="SPONSORED_BRANDS")
+
+
+def ingest_sd_campaigns(conn: psycopg.Connection, ads: AdsClient, start: str, end: str) -> int:
+    return _ingest_program_campaigns(conn, ads, start, end, table="ads_sd_campaign",
+                                     source="ads_sd_campaign", report_type="sdCampaigns",
+                                     ad_product="SPONSORED_DISPLAY")
+
+
 def ingest_all_sp(conn: psycopg.Connection, ads: AdsClient, start: str, end: str) -> None:
     ingest_sp_campaigns(conn, ads, start, end)
     ingest_sp_targets(conn, ads, start, end)

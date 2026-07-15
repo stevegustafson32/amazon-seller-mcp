@@ -25,8 +25,7 @@ import webbrowser
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import httpx  # noqa: E402
-
+from amazon_seller_mcp.ingestion.ads_client import fetch_ads_profiles  # noqa: E402
 from amazon_seller_mcp.shared.config import ADS_HOSTS, Region  # noqa: E402
 from amazon_seller_mcp.shared.lwa import exchange_authorization_code  # noqa: E402
 
@@ -112,18 +111,8 @@ def main() -> int:
     )
     refresh_token = tokens["refresh_token"]
 
-    # Fetch the advertising profile id.
-    ads_host = ADS_HOSTS[region]
-    resp = httpx.get(
-        f"{ads_host}/v2/profiles",
-        headers={
-            "Authorization": f"Bearer {tokens['access_token']}",
-            "Amazon-Advertising-API-ClientId": client_id,
-        },
-        timeout=30,
-    )
-    resp.raise_for_status()
-    profiles = resp.json()
+    # Fetch the advertising profile id (shared helper, same as the hosted route).
+    profiles = fetch_ads_profiles(tokens["access_token"], client_id, ADS_HOSTS[region])
 
     print("\n" + "=" * 60)
     print("SUCCESS. Paste these into Railway (they are secrets):\n")

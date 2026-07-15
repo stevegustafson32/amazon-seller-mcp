@@ -49,16 +49,22 @@ class SpApiClient:
         )
         return cls(lwa=lwa, host=settings.spapi_host, marketplace_id=settings.spapi_marketplace_id)
 
-    def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
-        self._limiter.acquire()
-        headers = {"x-amz-access-token": self._lwa.token(), "Content-Type": "application/json"}
-        headers.update(kwargs.pop("extra_headers", {}) or {})
-        resp = self._http.request(method, f"{self._host}{path}", headers=headers, **kwargs)
-        if resp.status_code == 429:
-            time.sleep(2.0)
+    def _request(self, method: str, path: str, *, extra_headers: dict | None = None,
+                 **kwargs) -> httpx.Response:
+        url = f"{self._host}{path}"
+        resp = None
+        for attempt in range(2):
             self._limiter.acquire()
-            headers["x-amz-access-token"] = self._lwa.token()
-            resp = self._http.request(method, f"{self._host}{path}", headers=headers, **kwargs)
+            headers = {"x-amz-access-token": self._lwa.token(), "Content-Type": "application/json"}
+            headers.update(extra_headers or {})
+            resp = self._http.request(method, url, headers=headers, **kwargs)
+            if attempt == 0 and resp.status_code == 429:
+                time.sleep(2.0)  # throttled: brief backoff, then retry
+                continue
+            if attempt == 0 and resp.status_code in (401, 403):
+                self._lwa.force_refresh()  # stale/revoked token: refresh + retry once
+                continue
+            break
         if resp.status_code >= 400:
             raise SpApiError(f"{method} {path} -> {resp.status_code}: {resp.text[:300]}")
         return resp

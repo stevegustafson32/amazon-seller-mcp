@@ -77,15 +77,20 @@ class AdsClient:
             h.update(extra)
         return h
 
-    def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
-        self._limiter.acquire()
+    def _request(self, method: str, path: str, *, extra_headers: dict[str, str] | None = None,
+                 **kwargs) -> httpx.Response:
         url = f"{self._base}{path}"
-        resp = self._http.request(method, url, headers=self._headers(kwargs.pop("extra_headers", None)), **kwargs)
-        if resp.status_code == 429:
-            # Respect throttling: brief backoff then one retry.
-            time.sleep(2.0)
+        resp = None
+        for attempt in range(2):
             self._limiter.acquire()
-            resp = self._http.request(method, url, headers=self._headers(), **kwargs)
+            resp = self._http.request(method, url, headers=self._headers(extra_headers), **kwargs)
+            if attempt == 0 and resp.status_code == 429:
+                time.sleep(2.0)  # throttled: brief backoff, then retry
+                continue
+            if attempt == 0 and resp.status_code in (401, 403):
+                self._lwa.force_refresh()  # token may be stale/revoked: refresh + retry once
+                continue
+            break
         if resp.status_code >= 400:
             raise AdsApiError(f"{method} {path} -> {resp.status_code}: {resp.text[:300]}")
         return resp
@@ -149,6 +154,14 @@ class AdsClient:
     def list_profiles(self) -> list[dict[str, Any]]:
         return self._request("GET", "/v2/profiles").json()
 
+    @property
+    def client_id(self) -> str:
+        return self._client_id
+
+    @property
+    def base_url(self) -> str:
+        return self._base
+
     # --- Write (approval-gated only) -------------------------------------
     def update_keyword_bid(self, keyword_id: str, bid: float) -> dict[str, Any]:
         """PUT /sp/keywords — the only mutating call in the system."""
@@ -166,3 +179,26 @@ class AdsClient:
     def close(self) -> None:
         self._http.close()
         self._lwa.close()
+
+
+def fetch_ads_profiles(access_token: str, client_id: str, ads_host: str,
+                       http: httpx.Client | None = None) -> list[dict[str, Any]]:
+    """GET /v2/profiles with a raw access token (used by the Ads OAuth helpers).
+
+    Shared by scripts/get_ads_token.py (local) and the hosted /setup/ads-auth
+    route so both render the same profile list.
+    """
+    client = http or httpx.Client(timeout=30.0)
+    try:
+        resp = client.get(
+            f"{ads_host.rstrip('/')}/v2/profiles",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Amazon-Advertising-API-ClientId": client_id,
+            },
+        )
+        resp.raise_for_status()
+        return resp.json()
+    finally:
+        if http is None:
+            client.close()

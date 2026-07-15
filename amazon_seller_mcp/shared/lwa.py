@@ -62,6 +62,17 @@ class LwaClient:
             self._cached = self._refresh()
             return self._cached.value
 
+    def force_refresh(self) -> str:
+        """Discard the cached token and mint a fresh one.
+
+        Called by the API clients when a call comes back 401/403 — the cached
+        access token may have been revoked or invalidated before its clock
+        expiry (build spec §10.3: retry on 401/403 once).
+        """
+        with self._lock:
+            self._cached = self._refresh()
+            return self._cached.value
+
     def _refresh(self) -> _CachedToken:
         data = {
             "grant_type": "refresh_token",

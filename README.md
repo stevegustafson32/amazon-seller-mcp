@@ -23,12 +23,13 @@ python -m pytest                                   # seeds fixtures, verifies al
 Deploying for real (non-technical)? Follow **[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)** —
 it walks you click-by-click from zero to a live MCP your Claude can connect to.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=REPLACE_WITH_TEMPLATE_ID)
 
-> The button opens Railway's new-project flow. `railway.json` configures the
-> build and the MCP web service; the guide's Step 5 shows how to add the worker
-> service and the Postgres plugin (Railway provisions multi-service projects from
-> its dashboard, not from a repo file).
+> **Maintainer:** publish the Railway template once (see **[PUBLISH.md](PUBLISH.md)**),
+> then replace `REPLACE_WITH_TEMPLATE_ID` above with the id Railway gives you. The
+> template provisions all three components — Postgres + worker + mcp — and prompts
+> the recipient for every credential at deploy time. Until it's published, the
+> recipient path is the click-by-click **[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)**.
 
 ## How it works
 
@@ -66,7 +67,7 @@ service** only *reads* Postgres, except the single approval-gated write path
 amazon_seller_mcp/
   shared/      config.py (env validation), db.py (pool + migrations), lwa.py (token exchange)
   ingestion/   sp_reports, sp_datakiosk, sp_pricing, ads_reports, ads_entities, scheduler
-  mcp/         server.py (remote MCP + bearer auth), tools.py (the tool logic), metrics.py
+  mcp/         server.py (remote MCP + bearer auth), tools.py, metrics.py, ads_auth.py (hosted OAuth)
 db/            migrations/ (idempotent DDL), views.sql (metric layer), fixtures/ (seed data)
 scripts/       check_setup.py, get_ads_token.py, backfill.py
 tests/         all 7 read tools + write path + auth, against fixtures
@@ -85,6 +86,13 @@ tests/         all 7 read tools + write path + auth, against fixtures
 - Every account-mutating action goes through propose → human approval → confirm. No silent writes.
 - Official Amazon APIs only. No browser automation against Seller Central.
 - `check_setup.py` and `get_ads_token.py` print secrets to your own terminal only.
+
+### Getting the Ads refresh token — two ways
+
+The Ads API needs a browser OAuth round-trip (SP-API doesn't). Either works:
+
+- **Hosted (no terminal):** once deployed, visit `https://YOUR-URL/setup/ads-auth?token=YOUR_MCP_BEARER_TOKEN`. It walks you through Amazon consent and renders your `ADS_REFRESH_TOKEN` + `ADS_PROFILE_ID` to paste into Railway. The route is bearer-guarded to start; the Amazon callback is authorized by a single-use `state` it issued.
+- **Local fallback:** `python scripts/get_ads_token.py` does the same via a localhost callback before you deploy.
 
 ## Development
 

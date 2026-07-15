@@ -173,6 +173,13 @@ CREDENTIALS: list[CredentialSpec] = [
         "debug | info | warning | error (default info).",
         secret=False,
     ),
+    CredentialSpec(
+        "APP_URL", "Behavior", False,
+        "Public https URL of the MCP service (e.g. https://you.up.railway.app). "
+        "Used to build the Ads /setup/ads-auth redirect. Auto-detected from "
+        "RAILWAY_PUBLIC_DOMAIN when unset.",
+        secret=False,
+    ),
 ]
 
 
@@ -197,6 +204,7 @@ class Settings:
     # Behavior
     backfill_days: int = 30
     log_level: str = "info"
+    app_url: str = ""
 
     @property
     def spapi_host(self) -> str:
@@ -205,6 +213,21 @@ class Settings:
     @property
     def ads_host(self) -> str:
         return ADS_HOSTS[self.ads_region]
+
+    def public_url(self, environ: dict[str, str] | None = None) -> str | None:
+        """Best-effort public base URL for building OAuth redirect URIs.
+
+        APP_URL wins; otherwise fall back to Railway's injected public domain.
+        Returns None if neither is available (the route then derives it from the
+        incoming request).
+        """
+        src = environ if environ is not None else os.environ
+        if self.app_url:
+            return self.app_url.rstrip("/")
+        domain = (src.get("RAILWAY_PUBLIC_DOMAIN") or "").strip()
+        if domain:
+            return f"https://{domain}".rstrip("/")
+        return None
 
 
 def _env(name: str) -> str | None:
@@ -272,4 +295,5 @@ def load(environ: dict[str, str] | None = None) -> Settings:
         mcp_bearer_token=g("MCP_BEARER_TOKEN"),
         backfill_days=int(g("BACKFILL_DAYS", "30")),
         log_level=g("LOG_LEVEL", "info").lower(),
+        app_url=g("APP_URL", ""),
     )
