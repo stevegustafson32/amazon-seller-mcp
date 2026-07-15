@@ -68,8 +68,9 @@ amazon_seller_mcp/
   ingestion/   sp_reports, sp_datakiosk, sp_pricing, ads_reports, ads_entities, scheduler
   mcp/         server.py (remote MCP + bearer auth), tools.py, metrics.py, ads_auth.py (hosted OAuth)
 db/            migrations/ (idempotent DDL), views.sql (metric layer), fixtures/ (seed data)
+config/        profile.yaml (business defaults + Good/Watch/Fix thresholds)
 scripts/       check_setup.py, get_ads_token.py, backfill.py
-tests/         all 7 read tools + write path + auth, against fixtures
+tests/         all 7 read tools + write path + auth + profile, against fixtures
 ```
 
 > **Note on the package name.** The build spec named the server folder `mcp/`,
@@ -78,6 +79,17 @@ tests/         all 7 read tools + write path + auth, against fixtures
 > preserved while the SDK stays importable. Commands are therefore
 > `python -m amazon_seller_mcp.mcp.server` and
 > `python -m amazon_seller_mcp.ingestion.scheduler`.
+
+## Configure your business — `config/profile.yaml`
+
+The analytics layer reads defaults and thresholds from
+[`config/profile.yaml`](config/profile.yaml) instead of hard-coding them. It
+ships with sensible Books/seller-publisher defaults so everything runs before you
+touch it. Edit it to set your `business_model`, unit economics (which compute your
+default **break-even ACOS** and **target ACOS**), the benchmark set, per-metric
+**Good / Watch / Fix** thresholds, and which panels are enabled (turn off the
+Brand-Registry panels if you're not enrolled). Per-SKU rows in the `sku_margins`
+table override the profile's break-even for that SKU.
 
 ## Security
 

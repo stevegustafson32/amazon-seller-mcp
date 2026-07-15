@@ -14,6 +14,8 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Optional
 
+from ..shared.profile import Profile, get_profile
+
 Number = float | int | Decimal
 
 
@@ -61,3 +63,22 @@ def acos_verdict(acos_value: Optional[float], break_even_acos: Optional[Number])
     if acos_value <= be:
         return "acceptable"
     return "over_break_even"
+
+
+# --- Profile-driven entry points (read config/profile.yaml) ----------------
+
+
+def scorecard(metric: str, value: Optional[Number], prof: Optional[Profile] = None) -> str:
+    """Good / Watch / Fix for a metric, using the profile's thresholds."""
+    v = float(value) if value is not None else None
+    return (prof or get_profile()).verdict(metric, v)
+
+
+def default_break_even(prof: Optional[Profile] = None) -> float:
+    """Account-wide break-even ACOS from the profile (fallback when a SKU has no
+    sku_margins row)."""
+    return (prof or get_profile()).break_even_acos
+
+
+def target_acos(prof: Optional[Profile] = None) -> float:
+    return (prof or get_profile()).target_acos

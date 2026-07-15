@@ -16,6 +16,7 @@ RUN pip install .
 
 COPY db ./db
 COPY scripts ./scripts
+COPY config ./config
 
 EXPOSE 8000
 

@@ -20,6 +20,7 @@ from typing import Any, Optional, Protocol, runtime_checkable
 
 import psycopg
 
+from ..shared.profile import Profile, get_profile
 from . import metrics
 
 # ---------------------------------------------------------------------------
@@ -144,14 +145,18 @@ def find_keyword_harvest(
     end: Optional[str] = None,
     min_purchases: int = 5,
     max_acos: Optional[float] = None,
+    prof: Optional[Profile] = None,
 ) -> dict[str, Any]:
     """Converting search terms not yet promoted to their own exact keyword.
 
     Excludes any search term that already exists as an enabled exact keyword
-    (ads_entities). Optionally filters to terms at/under a target ACOS.
+    (ads_entities). Filters to terms at/under a target ACOS — defaults to the
+    profile's target_acos (config/profile.yaml) when not given.
     """
     if not start or not end:
         start, end = _default_window()
+    if max_acos is None:
+        max_acos = (prof or get_profile()).target_acos
     having = ["SUM(purchases) >= %(min_purchases)s"]
     params: dict[str, Any] = {"start": start, "end": end, "min_purchases": min_purchases}
     if max_acos is not None:
@@ -200,17 +205,33 @@ _NOT_BRAND_REGISTERED = {
 }
 
 
+def _panel_disabled(name: str) -> dict[str, Any]:
+    return {
+        "status": "disabled",
+        "message": (
+            f"The '{name}' panel is turned off in config/profile.yaml "
+            f"(panels_enabled.{name}). Enable it there if your account is Brand "
+            f"Registered."
+        ),
+        "rows": [],
+        "count": 0,
+    }
+
+
 def get_sqp_share(
     conn: psycopg.Connection,
     *,
     asin: Optional[str] = None,
     week_start: Optional[str] = None,
+    prof: Optional[Profile] = None,
 ) -> dict[str, Any]:
     """Search Query Performance share of impressions/clicks/purchases per query.
 
     Brand-gated: returns a clear 'not Brand Registered' message if no SQP data
-    exists, rather than an empty/confusing result.
+    exists, or a 'disabled' message if the panel is turned off in the profile.
     """
+    if not (prof or get_profile()).panel_enabled("sqp"):
+        return _panel_disabled("sqp")
     if not _brand_registry_available(conn):
         return dict(_NOT_BRAND_REGISTERED)
     where: list[str] = []
@@ -240,6 +261,7 @@ def find_cannibalization(
     conn: psycopg.Connection,
     *,
     min_organic_purchase_share: float = 0.5,
+    prof: Optional[Profile] = None,
 ) -> dict[str, Any]:
     """Terms an ASIN already dominates organically yet still pays to advertise.
 
@@ -247,6 +269,8 @@ def find_cannibalization(
     Brand-gated (needs SQP). High organic purchase share + real ad spend on the
     same term = a candidate to cut or cap branded-defense spend.
     """
+    if not (prof or get_profile()).panel_enabled("cannibalization"):
+        return _panel_disabled("cannibalization")
     if not _brand_registry_available(conn):
         return dict(_NOT_BRAND_REGISTERED)
     sql = """
@@ -314,10 +338,16 @@ def get_pnl_snapshot(
     start: Optional[str] = None,
     end: Optional[str] = None,
     asin: Optional[str] = None,
+    prof: Optional[Profile] = None,
 ) -> dict[str, Any]:
-    """Per-ASIN P&L: total sales, ad spend, ACOS, TACOS vs. break-even ACOS."""
+    """Per-ASIN P&L: total sales, ad spend, ACOS, TACOS vs. break-even ACOS.
+
+    Break-even ACOS comes from the SKU's sku_margins row when present, else falls
+    back to the profile default (config/profile.yaml).
+    """
     if not start or not end:
         start, end = _default_window()
+    prof = prof or get_profile()
     where = ["st.date BETWEEN %(start)s AND %(end)s"]
     params: dict[str, Any] = {"start": start, "end": end}
     if asin:
@@ -359,12 +389,19 @@ def get_pnl_snapshot(
     for r in raw:
         a = metrics.acos(r["ad_cost"], r["ad_sales"])
         t = metrics.tacos(r["ad_cost"], r["total_sales"])
+        # SKU-level break-even wins; fall back to the account default.
+        break_even = r.get("break_even_acos")
+        if break_even is None:
+            break_even = prof.break_even_acos
         out.append({
             **r,
+            "break_even_acos": break_even,
             "acos": a,
             "tacos": t,
             "roas": metrics.roas(r["ad_sales"], r["ad_cost"]),
-            "acos_verdict": metrics.acos_verdict(a, r.get("break_even_acos")),
+            "acos_verdict": metrics.acos_verdict(a, break_even),
+            "acos_scorecard": prof.verdict("acos", a),
+            "tacos_scorecard": prof.verdict("tacos", t),
         })
     return {"start": start, "end": end, "rows": out, "count": len(out)}
 
