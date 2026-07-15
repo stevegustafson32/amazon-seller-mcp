@@ -16,7 +16,16 @@ repo permissions. The repo root has everything the recipient path needs:
 > recipient added as a Railway-connected collaborator — but that drags a
 > non-technical person into GitHub auth. Avoid unless there's real IP to protect.
 
-## 10.2 — Railway template + deploy button  ⬜ do this once in the Railway dashboard
+## 10.2 — Railway template + deploy button  ✅ published
+
+Live on the Railway Marketplace: **https://railway.com/deploy/amazon-seller-mcp**
+(category Analytics). The README deploy button points at it. The template
+provisions Postgres + worker + mcp, auto-generates `MCP_BEARER_TOKEN`, wires
+`DATABASE_URL` and `APP_URL`, and prompts the deployer for every Amazon
+credential once (the worker inherits them from the mcp service). To re-edit or
+re-publish, use Railway → Templates → Amazon Seller MCP → Update.
+
+The steps below are how it was built, for reference / rebuilding:
 
 Railway templates are published from the dashboard (the CLI can't do it), so this
 is a manual, ~10-minute step on your Railway account.

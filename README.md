@@ -23,13 +23,12 @@ python -m pytest                                   # seeds fixtures, verifies al
 Deploying for real (non-technical)? Follow **[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)** —
 it walks you click-by-click from zero to a live MCP your Claude can connect to.
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/new/template?template=REPLACE_WITH_TEMPLATE_ID)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/amazon-seller-mcp)
 
-> **Maintainer:** publish the Railway template once (see **[PUBLISH.md](PUBLISH.md)**),
-> then replace `REPLACE_WITH_TEMPLATE_ID` above with the id Railway gives you. The
-> template provisions all three components — Postgres + worker + mcp — and prompts
-> the recipient for every credential at deploy time. Until it's published, the
-> recipient path is the click-by-click **[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)**.
+> One click provisions all three components — Postgres + worker + mcp — and
+> prompts you for every credential at deploy time (nothing is baked into the
+> template). Prefer a guided walkthrough? Follow the click-by-click
+> **[DEPLOY_GUIDE.md](DEPLOY_GUIDE.md)**.
 
 ## How it works
 
